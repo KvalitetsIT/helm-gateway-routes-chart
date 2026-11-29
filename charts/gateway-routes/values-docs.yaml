@@ -14,6 +14,14 @@ defaults:
   # @section -- Defaults
   clusterIssuer: letsencrypt-prod-istio
 
+  # -- How long the waypoint keeps an idle connection to the pods behind a route's `-mesh` Service.
+  # Must stay below the app's own keep-alive timeout (Node and uvicorn close after 5s), or the
+  # waypoint reuses a connection the pod just closed and the caller gets a 503
+  # (`UC upstream_reset_before_response_started{connection_termination}`).
+  # Rendered as a DestinationRule on the `-mesh` Service. Empty renders none.
+  # @section -- Defaults
+  waypointIdleTimeout: 4s
+
 # -- Optional. Creates a ReferenceGrant allowing the gateway namespace to reference
 # ConfigMaps in this release namespace.
 # Required for client certificate authentication via a dedicated Gateway with
@@ -122,6 +130,10 @@ routes:
       # -- Optional. Waypoint Gateway name to bind to.
       # @section -- Routes
       waypoint: waypoint
+      # -- Optional. Overrides defaults.waypointIdleTimeout for this route. Empty renders no DestinationRule.
+      # @default -- defaults.waypointIdleTimeout
+      # @section -- Routes
+      waypointIdleTimeout: ""
 
     # -- Optional. Listener overrides for the ListenerSet.
     # Hostnames always come from `httpRoute.hostnames` — one listener is rendered per hostname.

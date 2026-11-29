@@ -7,6 +7,10 @@ defaults:
     namespace: istio-ingress
   # -- Default cert-manager cluster issuer for TLS certificates.
   clusterIssuer: letsencrypt-prod-istio
+  # -- How long the waypoint keeps an idle connection to the pods behind a route's `-mesh` Service.
+  # Must stay below the app's own keep-alive timeout (Node and uvicorn close after 5s), or the
+  # waypoint reuses a connection the pod just closed and the caller gets a 503. Empty renders no DestinationRule.
+  waypointIdleTimeout: 4s
 
 referenceGrant:
   enabled: false

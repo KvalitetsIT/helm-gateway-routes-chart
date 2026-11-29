@@ -24,6 +24,7 @@ Helm chart for exposing services through Istio ambient mesh using Gateway API re
 | defaults.gateway.name | string | `"ingressgateway"` | Gateway name. |
 | defaults.gateway.namespace | string | `"istio-ingress"` | Gateway namespace. |
 | defaults.clusterIssuer | string | `"letsencrypt-prod-istio"` | Default cert-manager cluster issuer for TLS certificates. |
+| defaults.waypointIdleTimeout | string | `"4s"` | How long the waypoint keeps an idle connection to the pods behind a route's `-mesh` Service. Must stay below the app's own keep-alive timeout (Node and uvicorn close after 5s), or the waypoint reuses a connection the pod just closed and the caller gets a 503 (`UC upstream_reset_before_response_started{connection_termination}`). Rendered as a DestinationRule on the `-mesh` Service. Empty renders none. |
 
 ### ReferenceGrant
 
@@ -55,6 +56,7 @@ Helm chart for exposing services through Istio ambient mesh using Gateway API re
 | routes.\<name>.service.ports[0].targetPort | int | `nil` | Required. Pod target port. |
 | routes.\<name>.service.ports[0].protocol | string | `"TCP"` | Optional. Protocol. |
 | routes.\<name>.service.waypoint | string | `"waypoint"` | Optional. Waypoint Gateway name to bind to. |
+| routes.\<name>.service.waypointIdleTimeout | string | defaults.waypointIdleTimeout | Optional. Overrides defaults.waypointIdleTimeout for this route. Empty renders no DestinationRule. |
 | routes.\<name>.listeners | list | [] | Optional. Listener overrides for the ListenerSet. Hostnames always come from `httpRoute.hostnames` — one listener is rendered per hostname. When `listeners` has fewer entries than hostnames, the first entry is used as a template for remaining hostnames. When omitted entirely, HTTPS with all defaults is used. Use explicit listeners only when you need non-default protocol, port, or TLS settings. |
 | routes.\<name>.listeners[0].name | string | "https" / "http" based on protocol; "https-N" / "http-N" for additional listeners | Optional. Listener name. Must be unique within the ListenerSet. |
 | routes.\<name>.listeners[0].protocol | string | `"HTTPS"` | Optional. Protocol. HTTPS or HTTP. |

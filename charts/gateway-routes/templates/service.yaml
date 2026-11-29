@@ -30,6 +30,24 @@ spec:
       targetPort: {{ required (printf "routes.%s.service.ports[%d].targetPort is required" $name $i) $p.targetPort }}
       protocol: {{ $p.protocol | default "TCP" | quote }}
     {{- end }}
+{{- /* waypoint closes idle upstream connections before the app does, else 503 on reuse */}}
+{{- $idle := ternary $route.service.waypointIdleTimeout $.Values.defaults.waypointIdleTimeout (hasKey $route.service "waypointIdleTimeout") }}
+{{- if $idle }}
+---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: {{ $svcName | quote }}
+  namespace: {{ $meta.namespace | quote }}
+  labels:
+    {{- toYaml $meta.labels | nindent 4 }}
+spec:
+  host: {{ printf "%s.%s.svc.cluster.local" $svcName $meta.namespace | quote }}
+  trafficPolicy:
+    connectionPool:
+      http:
+        idleTimeout: {{ $idle | quote }}
+{{- end }}
 {{- end }}
 {{- end }}
 {{- end }}

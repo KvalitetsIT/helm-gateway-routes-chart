@@ -1,0 +1,32 @@
+defaults:
+  waypointIdleTimeout: 10s
+routes:
+  default-timeout:
+    service:
+      selector:
+        app: httpbin
+      ports:
+        - targetPort: 8080
+    httpRoute:
+      hostnames:
+        - default.example.com
+  own-timeout:
+    service:
+      selector:
+        app: httpbin
+      ports:
+        - targetPort: 8080
+      waypointIdleTimeout: 60s
+    httpRoute:
+      hostnames:
+        - own.example.com
+  no-destinationrule:
+    service:
+      selector:
+        app: httpbin
+      ports:
+        - targetPort: 8080
+      waypointIdleTimeout: ""
+    httpRoute:
+      hostnames:
+        - none.example.com
