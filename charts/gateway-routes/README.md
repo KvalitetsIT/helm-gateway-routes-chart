@@ -24,6 +24,9 @@ Helm chart for exposing services through Istio ambient mesh using Gateway API re
 | defaults.gateway.name | string | `"ingressgateway"` | Gateway name. |
 | defaults.gateway.namespace | string | `"istio-ingress"` | Gateway namespace. |
 | defaults.clusterIssuer | string | `"letsencrypt-prod-istio"` | Default cert-manager cluster issuer for TLS certificates. |
+| defaults.privateKey | object | `{"algorithm":"ECDSA","size":256}` | Default private key for certificates issued by cert-manager. Rendered as `cert-manager.io/private-key-*` annotations on the ListenerSet. ECDSA keys get a Let's Encrypt ECDSA (P-384) intermediate, so no RSA 2048 key is in the chain. Set a value to `""` to omit the annotation and use the cert-manager default (RSA 2048). |
+| defaults.privateKey.algorithm | string | `"ECDSA"` | Key algorithm: `ECDSA`, `RSA` or `Ed25519`. |
+| defaults.privateKey.size | int | `256` | Key size: 256 or 384 for ECDSA, 3072 or 4096 for RSA. |
 
 ### ReferenceGrant
 
@@ -47,6 +50,9 @@ Helm chart for exposing services through Istio ambient mesh using Gateway API re
 | routes.\<name>.gateway.sectionName | string | `""` | Optional. Gateway listener section name. When set, the ListenerSet is skipped and the HTTPRoute attaches directly to the named Gateway listener section. Use this when a listener is managed on the Gateway itself rather than via a per-tenant ListenerSet. |
 | routes.\<name>.listenerSet.name | string | `""` | Optional. Name of an existing ListenerSet in the route namespace to attach to. When set, no ListenerSet is rendered for this route and the HTTPRoute/TLSRoute attaches to the named ListenerSet instead. Use this when several applications share one hostname with different paths: one route owns the hostname (and its ListenerSet), the others attach to it. See [Shared ListenerSet](#shared-listenerset). |
 | routes.\<name>.clusterIssuer | string | `""` | Optional. Override the default cert-manager cluster issuer for this route. Defaults to defaults.clusterIssuer. |
+| routes.\<name>.privateKey | object | `{"algorithm":"","size":""}` | Optional. Override the default private key for this route. Defaults to defaults.privateKey. |
+| routes.\<name>.privateKey.algorithm | string | `""` | Optional. Key algorithm: `ECDSA`, `RSA` or `Ed25519`. |
+| routes.\<name>.privateKey.size | string | `""` | Optional. Key size: 256 or 384 for ECDSA, 3072 or 4096 for RSA. |
 | routes.\<name>.service | object | {} | Optional. Creates a waypoint wrapper Service named `<route-name>-mesh` with `istio.io/use-waypoint` and `istio.io/ingress-use-waypoint` labels, routing ingressgateway traffic through the waypoint without affecting east-west traffic. When set, `httpRoute.rules` defaults to a single catch-all rule pointing to `<route-name>-mesh` — no explicit `backendRefs` needed. |
 | routes.\<name>.service.selector | object | {} | Required. Pod selector labels for the wrapper Service. Must match the pod labels of the existing app deployment. |
 | routes.\<name>.service.ports | list | [] | Required. Ports exposed on the wrapper Service. |
@@ -201,6 +207,27 @@ routes:
         - backendRefs:
             - name: myapp
               port: 80
+```
+
+### Private key
+
+cert-manager issues ECDSA P-256 keys by default (`defaults.privateKey`), so the Let's Encrypt chain contains no RSA 2048 key.
+Override the key per route, here with RSA 3072. Note that Let's Encrypt signs RSA keys with an RSA 2048 intermediate.
+
+```yaml
+routes:
+  myapp:
+    # Override the default ECDSA P-256 key for this route
+    privateKey:
+      algorithm: RSA
+      size: 3072
+    httpRoute:
+      hostnames:
+        - myapp.example.com
+      rules:
+        - backendRefs:
+            - name: myapp
+              port: 8080
 ```
 
 ### HTTP route

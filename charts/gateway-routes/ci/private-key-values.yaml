@@ -1,0 +1,13 @@
+routes:
+  myapp:
+    # Override the default ECDSA P-256 key for this route
+    privateKey:
+      algorithm: RSA
+      size: 3072
+    httpRoute:
+      hostnames:
+        - myapp.example.com
+      rules:
+        - backendRefs:
+            - name: myapp
+              port: 8080

@@ -8,6 +8,13 @@
 {{- $extraAnnotations := dict }}
 {{- if and $clusterIssuer (include "gateway-routes.route.hasCertManagerTLS" (dict "route" $route)) }}
 {{- $_ := set $extraAnnotations "cert-manager.io/cluster-issuer" $clusterIssuer }}
+{{- $privateKey := merge (deepCopy ($route.privateKey | default dict)) (deepCopy ($.Values.defaults.privateKey | default dict)) }}
+{{- with $privateKey.algorithm }}
+{{- $_ := set $extraAnnotations "cert-manager.io/private-key-algorithm" (toString .) }}
+{{- end }}
+{{- with $privateKey.size }}
+{{- $_ := set $extraAnnotations "cert-manager.io/private-key-size" (toString .) }}
+{{- end }}
 {{- end }}
 {{- $metadata := (include "gateway-routes.route.metadata" (dict "root" $ "route" $route "name" $name "extraAnnotations" $extraAnnotations) | fromYaml) }}
 ---
