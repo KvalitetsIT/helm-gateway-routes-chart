@@ -127,6 +127,15 @@ cert-manager provisions the TLS certificate automatically.
 {{ .Files.Get "ci/simple-values.yaml" -}}
 ```
 
+### Private key
+
+cert-manager issues ECDSA P-256 keys by default (`defaults.privateKey`), so the Let's Encrypt chain contains no RSA 2048 key.
+Override the key per route, here with RSA 3072. Note that Let's Encrypt signs RSA keys with an RSA 2048 intermediate.
+
+```yaml
+{{ .Files.Get "ci/private-key-values.yaml" -}}
+```
+
 ### HTTP route
 
 Expose a service over plain HTTP.

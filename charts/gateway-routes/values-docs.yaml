@@ -14,6 +14,19 @@ defaults:
   # @section -- Defaults
   clusterIssuer: letsencrypt-prod-istio
 
+  # -- Default private key for certificates issued by cert-manager.
+  # Rendered as `cert-manager.io/private-key-*` annotations on the ListenerSet.
+  # ECDSA keys get a Let's Encrypt ECDSA (P-384) intermediate, so no RSA 2048 key is in the chain.
+  # Set a value to `""` to omit the annotation and use the cert-manager default (RSA 2048).
+  # @section -- Defaults
+  privateKey:
+    # -- Key algorithm: `ECDSA`, `RSA` or `Ed25519`.
+    # @section -- Defaults
+    algorithm: ECDSA
+    # -- Key size: 256 or 384 for ECDSA, 3072 or 4096 for RSA.
+    # @section -- Defaults
+    size: 256
+
 # -- Optional. Creates a ReferenceGrant allowing the gateway namespace to reference
 # ConfigMaps in this release namespace.
 # Required for client certificate authentication via a dedicated Gateway with
@@ -87,6 +100,17 @@ routes:
     # Defaults to defaults.clusterIssuer.
     # @section -- Routes
     clusterIssuer: ""
+
+    # -- Optional. Override the default private key for this route.
+    # Defaults to defaults.privateKey.
+    # @section -- Routes
+    privateKey:
+      # -- Optional. Key algorithm: `ECDSA`, `RSA` or `Ed25519`.
+      # @section -- Routes
+      algorithm: ""
+      # -- Optional. Key size: 256 or 384 for ECDSA, 3072 or 4096 for RSA.
+      # @section -- Routes
+      size: ""
 
     # -- Optional. Creates a waypoint wrapper Service named `<route-name>-mesh` with
     # `istio.io/use-waypoint` and `istio.io/ingress-use-waypoint` labels, routing

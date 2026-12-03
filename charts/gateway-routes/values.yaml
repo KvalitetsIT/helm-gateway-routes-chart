@@ -7,6 +7,10 @@ defaults:
     namespace: istio-ingress
   # -- Default cert-manager cluster issuer for TLS certificates.
   clusterIssuer: letsencrypt-prod-istio
+  # -- Default private key for cert-manager certificates. ECDSA P-256 avoids RSA 2048 in the Let's Encrypt chain.
+  privateKey:
+    algorithm: ECDSA
+    size: 256
 
 referenceGrant:
   enabled: false
