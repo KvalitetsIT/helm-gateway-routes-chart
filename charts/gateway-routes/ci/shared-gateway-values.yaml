@@ -1,7 +1,9 @@
 routes:
   myapp:
-    gateway:
-      sectionName: https
+    parentRefs:
+      - name: ingressgateway
+        namespace: istio-ingress
+        sectionName: https
     httpRoute:
       hostnames:
         - myapp.example.com

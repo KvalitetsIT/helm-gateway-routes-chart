@@ -14,6 +14,16 @@ defaults:
   # @section -- Defaults
   clusterIssuer: letsencrypt-prod-istio
 
+  # -- Default parentRefs for all routes. When set, routes attach to these instead of a
+  # ListenerSet, unless a route sets its own `parentRefs`, `gateway.sectionName` or
+  # `listenerSet.name`. Replaces `defaults.gateway.sectionName`, and cannot be combined with it.
+  # @default -- []
+  # @section -- Defaults
+  parentRefs:
+    - name: ingressgateway
+      namespace: istio-ingress
+      port: 443
+
 # -- Optional. Creates a ReferenceGrant allowing the gateway namespace to reference
 # ConfigMaps in this release namespace.
 # Required for client certificate authentication via a dedicated Gateway with
@@ -60,6 +70,18 @@ routes:
       annotations:
         <annotation-key>: <annotation-value>
 
+    # -- Optional. Gateway API parentRefs for the HTTPRoute/TLSRoute, rendered as is.
+    # When set, no ListenerSet is rendered and `gateway` and `listenerSet.name` are not used.
+    # A Gateway parentRef must set `sectionName` or `port`, otherwise the route would also
+    # attach to the Gateway's HTTP listener. Defaults to `defaults.parentRefs`; set it to `[]`
+    # to render a ListenerSet anyway. See [Shared Gateway listener](#shared-gateway-listener).
+    # @default -- []
+    # @section -- Routes
+    parentRefs:
+      - name: ingressgateway
+        namespace: istio-ingress
+        sectionName: https
+
     gateway:
       # -- Optional. Gateway name. Defaults to defaults.gateway.name.
       # @section -- Routes
@@ -67,7 +89,8 @@ routes:
       # -- Optional. Gateway namespace. Defaults to defaults.gateway.namespace.
       # @section -- Routes
       namespace: ""
-      # -- Optional. Gateway listener section name.
+      # -- Deprecated: use `parentRefs` with `sectionName` instead. Will be removed in a future
+      # major version. Gateway listener section name.
       # When set, the ListenerSet is skipped and the HTTPRoute attaches directly
       # to the named Gateway listener section. Use this when a listener is managed
       # on the Gateway itself rather than via a per-tenant ListenerSet.
@@ -175,7 +198,7 @@ routes:
       # When `listeners` is omitted, one HTTPS listener is auto-generated per hostname here.
       # When `listeners` is set, this field is unused for the ListenerSet — hostnames are
       # collected from the listener entries instead.
-      # Required when `gateway.sectionName` is set (no ListenerSet rendered).
+      # Required when `parentRefs` or `gateway.sectionName` is set (no ListenerSet rendered).
       # When `listenerSet.name` is set, hostnames are optional and default to the
       # hostnames of the attached ListenerSet's listeners.
       # When no hostnames are set, no ListenerSet is rendered.

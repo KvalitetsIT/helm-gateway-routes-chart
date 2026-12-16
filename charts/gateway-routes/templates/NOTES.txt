@@ -1,0 +1,24 @@
+{{- /* Helm has no template warnings, so deprecations are listed here. helm install/upgrade prints them; Argo CD does not. */ -}}
+{{- $deprecated := list }}
+{{- range $name, $route := .Values.routes }}
+{{- if $route }}
+{{- $route := tpl (toYaml $route) $ | fromYaml }}
+{{- $gateway := (include "gateway-routes.route.gateway" (dict "route" $route "root" $) | fromYaml) }}
+{{- $parentRefs := (include "gateway-routes.route.parentRefs" (dict "route" $route "root" $ "name" $name) | fromYaml).parentRefs }}
+{{- if and (not $parentRefs) $gateway.sectionName }}
+{{- $deprecated = append $deprecated (dict "name" $name "gateway" $gateway) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if $deprecated }}
+DEPRECATED: gateway.sectionName will be removed in a future major version. Use parentRefs instead
+(defaults.parentRefs replaces defaults.gateway.sectionName):
+{{- range $deprecated }}
+
+  routes.{{ .name }}:
+    parentRefs:
+      - name: {{ .gateway.name }}
+        namespace: {{ .gateway.namespace }}
+        sectionName: {{ .gateway.sectionName }}
+{{- end }}
+{{- end -}}

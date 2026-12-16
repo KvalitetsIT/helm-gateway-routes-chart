@@ -1,0 +1,36 @@
+# Covers defaults.parentRefs, a route that opts out with parentRefs: [] and a route that keeps gateway.sectionName.
+defaults:
+  parentRefs:
+    - name: ingressgateway
+      namespace: istio-ingress
+      port: 443
+
+routes:
+  myapp:
+    httpRoute:
+      hostnames:
+        - myapp.example.com
+      rules:
+        - backendRefs:
+            - name: myapp
+              port: 80
+  myapp-own-cert:
+    parentRefs: []
+    httpRoute:
+      hostnames:
+        - myapp-own-cert.example.com
+      rules:
+        - backendRefs:
+            - name: myapp
+              port: 80
+  myapp-mtls:
+    gateway:
+      name: myapp-gateway
+      sectionName: https
+    httpRoute:
+      hostnames:
+        - myapp-mtls.example.com
+      rules:
+        - backendRefs:
+            - name: myapp
+              port: 8080
