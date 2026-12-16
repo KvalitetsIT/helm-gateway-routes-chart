@@ -24,6 +24,7 @@ Helm chart for exposing services through Istio ambient mesh using Gateway API re
 | defaults.gateway.name | string | `"ingressgateway"` | Gateway name. |
 | defaults.gateway.namespace | string | `"istio-ingress"` | Gateway namespace. |
 | defaults.clusterIssuer | string | `"letsencrypt-prod-istio"` | Default cert-manager cluster issuer for TLS certificates. |
+| defaults.parentRefs | list | [] | Default parentRefs for all routes. When set, routes attach to these instead of a ListenerSet, unless a route sets its own `parentRefs`, `gateway.sectionName` or `listenerSet.name`. Replaces `defaults.gateway.sectionName`, and cannot be combined with it. |
 
 ### ReferenceGrant
 
@@ -42,9 +43,10 @@ Helm chart for exposing services through Istio ambient mesh using Gateway API re
 | routes.\<name>.metadata.namespace | string | `""` | Optional. Override the rendered resource namespace. |
 | routes.\<name>.metadata.labels | object | {} | Optional. Additional labels merged with common labels on all resources for this route. |
 | routes.\<name>.metadata.annotations | object | {} | Optional. Annotations added to all resources for this route. The cert-manager.io/cluster-issuer annotation is managed via clusterIssuer. |
+| routes.\<name>.parentRefs | list | [] | Optional. Gateway API parentRefs for the HTTPRoute/TLSRoute, rendered as is. When set, no ListenerSet is rendered and `gateway` and `listenerSet.name` are not used. A Gateway parentRef must set `sectionName` or `port`, otherwise the route would also attach to the Gateway's HTTP listener. Defaults to `defaults.parentRefs`; set it to `[]` to render a ListenerSet anyway. See [Shared Gateway listener](#shared-gateway-listener). |
 | routes.\<name>.gateway.name | string | `""` | Optional. Gateway name. Defaults to defaults.gateway.name. |
 | routes.\<name>.gateway.namespace | string | `""` | Optional. Gateway namespace. Defaults to defaults.gateway.namespace. |
-| routes.\<name>.gateway.sectionName | string | `""` | Optional. Gateway listener section name. When set, the ListenerSet is skipped and the HTTPRoute attaches directly to the named Gateway listener section. Use this when a listener is managed on the Gateway itself rather than via a per-tenant ListenerSet. |
+| routes.\<name>.gateway.sectionName | string | `""` | Deprecated: use `parentRefs` with `sectionName` instead. Will be removed in a future major version. Gateway listener section name. When set, the ListenerSet is skipped and the HTTPRoute attaches directly to the named Gateway listener section. Use this when a listener is managed on the Gateway itself rather than via a per-tenant ListenerSet. |
 | routes.\<name>.listenerSet.name | string | `""` | Optional. Name of an existing ListenerSet in the route namespace to attach to. When set, no ListenerSet is rendered for this route and the HTTPRoute/TLSRoute attaches to the named ListenerSet instead. Use this when several applications share one hostname with different paths: one route owns the hostname (and its ListenerSet), the others attach to it. See [Shared ListenerSet](#shared-listenerset). |
 | routes.\<name>.clusterIssuer | string | `""` | Optional. Override the default cert-manager cluster issuer for this route. Defaults to defaults.clusterIssuer. |
 | routes.\<name>.service | object | {} | Optional. Creates a waypoint wrapper Service named `<route-name>-mesh` with `istio.io/use-waypoint` and `istio.io/ingress-use-waypoint` labels, routing ingressgateway traffic through the waypoint without affecting east-west traffic. When set, `httpRoute.rules` defaults to a single catch-all rule pointing to `<route-name>-mesh` — no explicit `backendRefs` needed. |
@@ -65,7 +67,7 @@ Helm chart for exposing services through Istio ambient mesh using Gateway API re
 | routes.\<name>.listeners[0].tls.certificateRef.name | string | `""` | Required when certificateRef is set. Secret name. |
 | routes.\<name>.listeners[0].tls.certificateRef.namespace | string | `""` | Required when certificateRef is set. Secret namespace. |
 | routes.\<name>.httpRoute | object | {} | Required. HTTPRoute configuration. |
-| routes.\<name>.httpRoute.hostnames | list | [] | Optional. Hostnames for the HTTPRoute and auto-generated ListenerSet listeners. When `listeners` is omitted, one HTTPS listener is auto-generated per hostname here. When `listeners` is set, this field is unused for the ListenerSet — hostnames are collected from the listener entries instead. Required when `gateway.sectionName` is set (no ListenerSet rendered). When `listenerSet.name` is set, hostnames are optional and default to the hostnames of the attached ListenerSet's listeners. When no hostnames are set, no ListenerSet is rendered. |
+| routes.\<name>.httpRoute.hostnames | list | [] | Optional. Hostnames for the HTTPRoute and auto-generated ListenerSet listeners. When `listeners` is omitted, one HTTPS listener is auto-generated per hostname here. When `listeners` is set, this field is unused for the ListenerSet — hostnames are collected from the listener entries instead. Required when `parentRefs` or `gateway.sectionName` is set (no ListenerSet rendered). When `listenerSet.name` is set, hostnames are optional and default to the hostnames of the attached ListenerSet's listeners. When no hostnames are set, no ListenerSet is rendered. |
 | routes.\<name>.httpRoute.rules | list | [] | Optional. Routing rules. When omitted and `service` is defined, defaults to a single catch-all rule pointing to `<route-name>-mesh`. Required otherwise. |
 | routes.\<name>.httpRoute.rules[0].matches | list | [] | Optional. Match conditions (path, headers, method). If omitted, the rule matches all requests. |
 | routes.\<name>.httpRoute.rules[0].filters | list | [] | Optional. Filters to apply (URLRewrite, RequestRedirect, RequestHeaderModifier). |
@@ -91,9 +93,29 @@ The `listeners` field controls only protocol, port, and TLS settings — never h
 | No `listeners` | One HTTPS listener auto-generated per hostname | From `httpRoute.hostnames` |
 | `listeners` with one entry | That entry used as a template for all hostnames | From `httpRoute.hostnames` |
 | `listeners` with N entries | Entries matched 1:1 to hostnames; first entry used as template for any extras | From `httpRoute.hostnames` |
-| `gateway.sectionName` set | No ListenerSet rendered | From `httpRoute.hostnames` |
+| `parentRefs` set | No ListenerSet rendered; attaches to the given parents | From `httpRoute.hostnames` |
+| `gateway.sectionName` set (deprecated) | No ListenerSet rendered | From `httpRoute.hostnames` |
 | `listenerSet.name` set | No ListenerSet rendered; attaches to the named ListenerSet | From `httpRoute.hostnames`, or inherited from the ListenerSet when omitted |
 | No hostnames | No ListenerSet rendered | — |
+
+## Deprecated: gateway.sectionName
+
+`gateway.sectionName` is deprecated and will be removed in a future major version. Use `parentRefs`
+instead. `helm install` and `helm upgrade` print a notice that lists the routes still using it.
+
+```yaml
+# Before
+gateway:
+  sectionName: https
+
+# After
+parentRefs:
+  - name: ingressgateway
+    namespace: istio-ingress
+    sectionName: https
+```
+
+`defaults.gateway.sectionName` is replaced by `defaults.parentRefs` in the same way.
 
 ## Waypoints
 
@@ -160,7 +182,7 @@ and `authorizationPolicies` rules. This lets you reference Helm variables such a
 `{{ .Release.Name }}`, `{{ .Release.Namespace }}`, or any `.Values` path.
 Strings containing template expressions must be quoted in YAML.
 
-The same applies to the global `defaults.gateway`, `defaults.clusterIssuer`, and
+The same applies to the global `defaults.gateway`, `defaults.clusterIssuer`, `defaults.parentRefs`, and
 `referenceGrant.gatewayNamespace`.
 
 #### Example:
@@ -379,15 +401,44 @@ routes:
 ### Shared Gateway listener
 
 Attach the HTTPRoute directly to an existing listener on a centrally managed Gateway.
-Setting `gateway.sectionName` skips the ListenerSet entirely — no cert-manager annotation is added.
+Setting `parentRefs` skips the ListenerSet entirely, so no cert-manager annotation is added.
 
 ```yaml
 routes:
   myapp:
-    gateway:
-      sectionName: https
+    parentRefs:
+      - name: ingressgateway
+        namespace: istio-ingress
+        sectionName: https
     httpRoute:
       hostnames:
+        - myapp.example.com
+      rules:
+        - backendRefs:
+            - name: myapp
+              port: 80
+```
+
+A Gateway parentRef must set `sectionName` or `port`. Without them the route would also attach to the
+Gateway's HTTP listener and serve the hostnames over plain HTTP, so the chart fails to render.
+
+### Several Gateway listeners
+
+One route can attach to several listeners on the same Gateway, for example an internal and a public
+wildcard listener. With `port`, the route attaches to every listener on that port, and each hostname
+is served by the most specific listener that matches it. To name the listeners instead, add one
+parentRef per listener with `sectionName`.
+
+```yaml
+routes:
+  myapp:
+    parentRefs:
+      - name: ingressgateway
+        namespace: istio-ingress
+        port: 443
+    httpRoute:
+      hostnames:
+        - myapp.internal.example.com
         - myapp.example.com
       rules:
         - backendRefs:
@@ -445,7 +496,7 @@ The Gateway must reference a CA ConfigMap in the tenant namespace via
 containing the PEM-encoded CA certificate. The CA ConfigMap and the Gateway are not managed by this chart.
 
 Enable `referenceGrant` to allow the Gateway in `istio-ingress` to read the CA ConfigMap cross-namespace.
-Set `gateway.name` to the dedicated Gateway name and `gateway.sectionName` to the listener name on that Gateway.
+Set `parentRefs` to the dedicated Gateway and the listener name on it.
 
 The `x-forwarded-client-cert` header is forwarded to the backend automatically via a global EnvoyFilter.
 The `ssl-client-cert` header (nginx compat) is available via a per-namespace Lua EnvoyFilter.
@@ -456,9 +507,10 @@ referenceGrant:
 
 routes:
   myapp:
-    gateway:
-      name: myapp-gateway
-      sectionName: https
+    parentRefs:
+      - name: myapp-gateway
+        namespace: istio-ingress
+        sectionName: https
     httpRoute:
       hostnames:
         - myapp.example.com

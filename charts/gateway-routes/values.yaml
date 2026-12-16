@@ -7,6 +7,8 @@ defaults:
     namespace: istio-ingress
   # -- Default cert-manager cluster issuer for TLS certificates.
   clusterIssuer: letsencrypt-prod-istio
+  # -- Default parentRefs for routes. When set, routes attach to these instead of a ListenerSet.
+  parentRefs: []
 
 referenceGrant:
   enabled: false

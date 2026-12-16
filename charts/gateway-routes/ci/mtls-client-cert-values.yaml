@@ -3,9 +3,10 @@ referenceGrant:
 
 routes:
   myapp:
-    gateway:
-      name: myapp-gateway
-      sectionName: https
+    parentRefs:
+      - name: myapp-gateway
+        namespace: istio-ingress
+        sectionName: https
     httpRoute:
       hostnames:
         - myapp.example.com

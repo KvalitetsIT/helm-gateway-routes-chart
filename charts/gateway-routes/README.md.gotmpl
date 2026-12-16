@@ -23,9 +23,29 @@ The `listeners` field controls only protocol, port, and TLS settings — never h
 | No `listeners` | One HTTPS listener auto-generated per hostname | From `httpRoute.hostnames` |
 | `listeners` with one entry | That entry used as a template for all hostnames | From `httpRoute.hostnames` |
 | `listeners` with N entries | Entries matched 1:1 to hostnames; first entry used as template for any extras | From `httpRoute.hostnames` |
-| `gateway.sectionName` set | No ListenerSet rendered | From `httpRoute.hostnames` |
+| `parentRefs` set | No ListenerSet rendered; attaches to the given parents | From `httpRoute.hostnames` |
+| `gateway.sectionName` set (deprecated) | No ListenerSet rendered | From `httpRoute.hostnames` |
 | `listenerSet.name` set | No ListenerSet rendered; attaches to the named ListenerSet | From `httpRoute.hostnames`, or inherited from the ListenerSet when omitted |
 | No hostnames | No ListenerSet rendered | — |
+
+## Deprecated: gateway.sectionName
+
+`gateway.sectionName` is deprecated and will be removed in a future major version. Use `parentRefs`
+instead. `helm install` and `helm upgrade` print a notice that lists the routes still using it.
+
+```yaml
+# Before
+gateway:
+  sectionName: https
+
+# After
+parentRefs:
+  - name: ingressgateway
+    namespace: istio-ingress
+    sectionName: https
+```
+
+`defaults.gateway.sectionName` is replaced by `defaults.parentRefs` in the same way.
 
 ## Waypoints
 
@@ -92,7 +112,7 @@ and `authorizationPolicies` rules. This lets you reference Helm variables such a
 `{{ "{{ .Release.Name }}" }}`, `{{ "{{ .Release.Namespace }}" }}`, or any `.Values` path.
 Strings containing template expressions must be quoted in YAML.
 
-The same applies to the global `defaults.gateway`, `defaults.clusterIssuer`, and
+The same applies to the global `defaults.gateway`, `defaults.clusterIssuer`, `defaults.parentRefs`, and
 `referenceGrant.gatewayNamespace`.
 
 #### Example:
@@ -187,10 +207,24 @@ Route different paths to different backend services under one hostname.
 ### Shared Gateway listener
 
 Attach the HTTPRoute directly to an existing listener on a centrally managed Gateway.
-Setting `gateway.sectionName` skips the ListenerSet entirely — no cert-manager annotation is added.
+Setting `parentRefs` skips the ListenerSet entirely, so no cert-manager annotation is added.
 
 ```yaml
 {{ .Files.Get "ci/shared-gateway-values.yaml" -}}
+```
+
+A Gateway parentRef must set `sectionName` or `port`. Without them the route would also attach to the
+Gateway's HTTP listener and serve the hostnames over plain HTTP, so the chart fails to render.
+
+### Several Gateway listeners
+
+One route can attach to several listeners on the same Gateway, for example an internal and a public
+wildcard listener. With `port`, the route attaches to every listener on that port, and each hostname
+is served by the most specific listener that matches it. To name the listeners instead, add one
+parentRef per listener with `sectionName`.
+
+```yaml
+{{ .Files.Get "ci/multi-listener-values.yaml" -}}
 ```
 
 ### Shared ListenerSet
@@ -221,7 +255,7 @@ The Gateway must reference a CA ConfigMap in the tenant namespace via
 containing the PEM-encoded CA certificate. The CA ConfigMap and the Gateway are not managed by this chart.
 
 Enable `referenceGrant` to allow the Gateway in `istio-ingress` to read the CA ConfigMap cross-namespace.
-Set `gateway.name` to the dedicated Gateway name and `gateway.sectionName` to the listener name on that Gateway.
+Set `parentRefs` to the dedicated Gateway and the listener name on it.
 
 The `x-forwarded-client-cert` header is forwarded to the backend automatically via a global EnvoyFilter.
 The `ssl-client-cert` header (nginx compat) is available via a per-namespace Lua EnvoyFilter.

@@ -1,0 +1,14 @@
+routes:
+  myapp:
+    parentRefs:
+      - name: ingressgateway
+        namespace: istio-ingress
+        port: 443
+    httpRoute:
+      hostnames:
+        - myapp.internal.example.com
+        - myapp.example.com
+      rules:
+        - backendRefs:
+            - name: myapp
+              port: 80

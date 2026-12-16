@@ -6,6 +6,35 @@ Resolve the effective gateway for a route, merging route-level overrides with ch
 {{- end }}
 
 {{/*
+Resolve the effective parentRefs for a route: its own parentRefs, or defaults.parentRefs unless the
+route sets gateway.sectionName or listenerSet.name. An empty result means the route uses those instead.
+Returns a dict with a "parentRefs" list.
+*/}}
+{{- define "gateway-routes.route.parentRefs" -}}
+{{- $route := .route -}}
+{{- $legacy := or (default dict $route.gateway).sectionName (default dict $route.listenerSet).name -}}
+{{- if and $route.parentRefs $legacy -}}
+{{- fail (printf "routes.%s: parentRefs cannot be combined with gateway.sectionName or listenerSet.name" .name) -}}
+{{- end -}}
+{{- if and .root.Values.defaults.parentRefs (default dict .root.Values.defaults.gateway).sectionName -}}
+{{- fail "defaults: parentRefs cannot be combined with gateway.sectionName" -}}
+{{- end -}}
+{{- $parentRefs := list -}}
+{{- if hasKey $route "parentRefs" -}}
+{{- $parentRefs = $route.parentRefs | default list -}}
+{{- else if not $legacy -}}
+{{- $parentRefs = (tpl (toYaml (dict "parentRefs" (.root.Values.defaults.parentRefs | default list))) .root | fromYaml).parentRefs -}}
+{{- end -}}
+{{- range $parentRefs -}}
+{{- /* A Gateway parentRef without sectionName or port also attaches to the Gateway's HTTP listener on port 80. */ -}}
+{{- if and (eq (.kind | default "Gateway") "Gateway") (not .sectionName) (not .port) -}}
+{{- fail (printf "routes.%s: parentRef %q needs sectionName or port, otherwise the route also attaches to the Gateway's HTTP listener" $.name .name) -}}
+{{- end -}}
+{{- end -}}
+{{- toYaml (dict "parentRefs" $parentRefs) -}}
+{{- end }}
+
+{{/*
 Resolve the listener config for a given hostname index.
 Uses listeners[index] if it exists, falls back to listeners[0] as a template.
 Returns empty if no explicit listeners are defined.
